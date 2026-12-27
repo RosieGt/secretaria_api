@@ -5,20 +5,26 @@ from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
-CORS(app)  
+CORS(
+    app,
+    resources={r"/api/*": {"origins": "*"}},
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///secretaria.db"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
 
 
-
+# --- MODELOS ---
 class Usuario(db.Model):
   id = db.Column(db.Integer, primary_key=True)
   nome = db.Column(db.String(150), nullable=False)
   email = db.Column(db.String(150), unique=True, nullable=False)
   senha_hash = db.Column(db.String(256), nullable=False)
-  tipo = db.Column(db.String(20), default="aluno")  
+  tipo = db.Column(db.String(20), default="aluno")
 
 
 class Pedido(db.Model):
@@ -49,13 +55,13 @@ class Pedido(db.Model):
         "status": self.status,
     }
 
+
 @app.route("/")
 def home():
-  return jsonify(
-      {"message": "API do Sistema de Solicitacao de Documentos - Secretaria"}
-  )
+  return jsonify({"message": "API SystDoc - Online"})
 
 
+# --- ROTAS DE AUTENTICAÇÃO ---
 @app.route("/api/cadastro", methods=["POST"])
 def cadastrar():
   dados = request.json
@@ -66,12 +72,11 @@ def cadastrar():
       nome=dados.get("nome"),
       email=dados.get("email"),
       senha_hash=generate_password_hash(dados.get("senha")),
-      tipo="aluno",  
+      tipo="aluno",
   )
   db.session.add(novo_usuario)
   db.session.commit()
   return jsonify({"mensagem": "Aluno cadastrado com sucesso!"}), 201
-
 
 
 @app.route("/api/login", methods=["POST"])
@@ -96,11 +101,10 @@ def login():
   return jsonify({"erro": "Credenciais inválidas"}), 401
 
 
-
+# --- ROTAS DE PEDIDOS ---
 @app.route("/api/pedidos", methods=["GET", "POST"])
 def gerenciar_pedidos():
   if request.method == "GET":
-    
     owner = request.args.get("owner")
     if owner:
       pedidos = Pedido.query.filter_by(owner=owner).all()
@@ -135,11 +139,36 @@ def atualizar_status(id):
   return jsonify(pedido.to_dict())
 
 
+@app.route("/api/pedidos/<int:id>", methods=["GET", "PUT", "DELETE"])
+def manipular_pedido_id(id):
+  pedido = Pedido.query.get_or_404(id)
+
+  if request.method == "GET":
+    return jsonify(pedido.to_dict())
+
+  if request.method == "PUT":
+    dados = request.json
+    pedido.nome_aluno = dados.get("nome_aluno", pedido.nome_aluno)
+    pedido.dt_nascimento = dados.get("dt_nascimento", pedido.dt_nascimento)
+    pedido.nome_mae = dados.get("nome_mae", pedido.nome_mae)
+    pedido.nome_pai = dados.get("nome_pai", pedido.nome_pai)
+    pedido.nr_tel_celular = dados.get("nr_tel_celular", pedido.nr_tel_celular)
+    pedido.conclusao = dados.get("conclusao", pedido.conclusao)
+    pedido.descricao = dados.get("descricao", pedido.descricao)
+    pedido.status = dados.get("status", pedido.status)
+    db.session.commit()
+    return jsonify(pedido.to_dict())
+
+  if request.method == "DELETE":
+    db.session.delete(pedido)
+    db.session.commit()
+    return jsonify({"mensagem": "Pedido excluído com sucesso!"}), 200
+
+
 if __name__ == "__main__":
   with app.app_context():
     db.create_all()
 
-   
     EMAIL_SECRETARIA = "secretaria@escola.com"
     SENHA_SECRETARIA = "admin123"
 
@@ -154,35 +183,7 @@ if __name__ == "__main__":
       db.session.add(novo_admin)
       db.session.commit()
     else:
-      
       admin.senha_hash = generate_password_hash(SENHA_SECRETARIA)
       db.session.commit()
 
   app.run(debug=True, port=5000)
-
-  @app.route("/api/pedidos/<int:id>", methods=["GET", "PUT", "DELETE"])
-  def manipular_pedido_id(id):
-    pedido = Pedido.query.get_or_404(id)
-
-    if request.method == "GET":
-      return jsonify(pedido.to_dict())
-
-    if request.method == "PUT":
-      dados = request.json
-      pedido.nome_aluno = dados.get("nome_aluno", pedido.nome_aluno)
-      pedido.dt_nascimento = dados.get("dt_nascimento", pedido.dt_nascimento)
-      pedido.nome_mae = dados.get("nome_mae", pedido.nome_mae)
-      pedido.nome_pai = dados.get("nome_pai", pedido.nome_pai)
-      pedido.nr_tel_celular = dados.get("nr_tel_celular", pedido.nr_tel_celular)
-      pedido.conclusao = dados.get("conclusao", pedido.conclusao)
-      pedido.descricao = dados.get("descricao", pedido.descricao)
-      pedido.status = dados.get("status", pedido.status)
-      db.session.commit()
-      return jsonify(pedido.to_dict())
-
-    if request.method == "DELETE":
-      db.session.delete(pedido)
-      db.session.commit()
-      return jsonify({"mensagem": "Pedido excluído com sucesso!"}), 200
-
-
