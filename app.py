@@ -165,25 +165,23 @@ def manipular_pedido_id(id):
     return jsonify({"mensagem": "Pedido excluído com sucesso!"}), 200
 
 
+with app.app_context():
+  db.create_all()
+
+  EMAIL_SECRETARIA = "secretaria@escola.com"
+  SENHA_SECRETARIA = "admin123"
+
+  admin = Usuario.query.filter_by(email=EMAIL_SECRETARIA).first()
+  if not admin:
+    novo_admin = Usuario(
+        nome="Secretaria Escolar",
+        email=EMAIL_SECRETARIA,
+        senha_hash=generate_password_hash(SENHA_SECRETARIA),
+        tipo="secretaria",
+    )
+    db.session.add(novo_admin)
+    db.session.commit()
+
 if __name__ == "__main__":
-  with app.app_context():
-    db.create_all()
-
-    EMAIL_SECRETARIA = "secretaria@escola.com"
-    SENHA_SECRETARIA = "admin123"
-
-    admin = Usuario.query.filter_by(email=EMAIL_SECRETARIA).first()
-    if not admin:
-      novo_admin = Usuario(
-          nome="Secretaria Escolar",
-          email=EMAIL_SECRETARIA,
-          senha_hash=generate_password_hash(SENHA_SECRETARIA),
-          tipo="secretaria",
-      )
-      db.session.add(novo_admin)
-      db.session.commit()
-    else:
-      admin.senha_hash = generate_password_hash(SENHA_SECRETARIA)
-      db.session.commit()
-
   app.run(debug=True, port=5000)
+
