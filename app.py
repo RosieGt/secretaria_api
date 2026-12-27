@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -12,13 +13,17 @@ CORS(
     allow_headers=["Content-Type", "Authorization"],
 )
 
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///secretaria.db"
+database_url = os.environ.get("DATABASE_URL", "sqlite:///secretaria.db")
+if database_url.startswith("postgres://"):
+  database_url = database_url.replace("postgres://", "postgresql://", 1)
+
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
 
 
-# --- MODELOS ---
+
 class Usuario(db.Model):
   id = db.Column(db.Integer, primary_key=True)
   nome = db.Column(db.String(150), nullable=False)
