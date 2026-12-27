@@ -160,3 +160,29 @@ if __name__ == "__main__":
 
   app.run(debug=True, port=5000)
 
+  @app.route("/api/pedidos/<int:id>", methods=["GET", "PUT", "DELETE"])
+  def manipular_pedido_id(id):
+    pedido = Pedido.query.get_or_404(id)
+
+    if request.method == "GET":
+      return jsonify(pedido.to_dict())
+
+    if request.method == "PUT":
+      dados = request.json
+      pedido.nome_aluno = dados.get("nome_aluno", pedido.nome_aluno)
+      pedido.dt_nascimento = dados.get("dt_nascimento", pedido.dt_nascimento)
+      pedido.nome_mae = dados.get("nome_mae", pedido.nome_mae)
+      pedido.nome_pai = dados.get("nome_pai", pedido.nome_pai)
+      pedido.nr_tel_celular = dados.get("nr_tel_celular", pedido.nr_tel_celular)
+      pedido.conclusao = dados.get("conclusao", pedido.conclusao)
+      pedido.descricao = dados.get("descricao", pedido.descricao)
+      pedido.status = dados.get("status", pedido.status)
+      db.session.commit()
+      return jsonify(pedido.to_dict())
+
+    if request.method == "DELETE":
+      db.session.delete(pedido)
+      db.session.commit()
+      return jsonify({"mensagem": "Pedido excluído com sucesso!"}), 200
+
+
